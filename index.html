@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - Home</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+    body{background:#f3f4f6;color:#111827;}
+    header{background:linear-gradient(90deg,#0f172a,#1e293b);padding:15px;}
+    nav{display:flex;gap:20px;justify-content:center;}
+    nav a{color:#e5e7eb;text-decoration:none;font-weight:600;transition:.3s;}
+    nav a:hover,nav a.active{color:#38bdf8;}
+    main{max-width:900px;margin:30px auto;padding:20px;background:white;border-radius:12px;box-shadow:0 4px 8px rgba(0,0,0,.08);}
+    h1{margin-bottom:20px;color:#1e293b;}
+    label{display:block;font-weight:600;margin:10px 0 5px;}
+    input[type=text],textarea{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:15px;}
+    input[type=file]{margin-bottom:10px;}
+    button{background:#2563eb;color:white;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;transition:.3s;margin-right:5px;}
+    button:hover{background:#1d4ed8;}
+    img{max-width:100%;margin-top:10px;border-radius:8px;}
+    .status{margin-top:10px;font-size:14px;color:#374151;}
+    .history-list{margin-top:20px;}
+    .history-item{background:#fff;padding:10px;margin-bottom:10px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.08);}
+    .history-item button{background:#ef4444;margin-left:5px;}
+    .history-item button:hover{background:#dc2626;}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="index.html" class="active">Home</a>
+    <a href="about.html">About Us</a>
+    <a href="products.html">Products</a>
+    <a href="blogs.html">Blogs</a>
+    <a href="contact.html">Contact Us</a>
+  </nav>
+</header>
+
+<main>
+  <h1>🏠 Home Page Editor</h1>
+  <label>Title</label><input id="title" type="text">
+  <label>Content</label><textarea id="content"></textarea>
+  <label>Hero Image</label>
+  <input type="file" id="image">
+  <input id="imageUrl" type="text" readonly style="display:none;">
+  <img id="preview">
+  <br>
+  <button id="save">💾 Save</button>
+  <button id="load">📥 Load</button>
+  <button id="historyBtn">🕓 History</button>
+  <p id="status" class="status"></p>
+
+  <!-- History List -->
+  <div class="history-list" id="historyList"></div>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+  import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
+
+  // Firebase config
+  const firebaseConfig = {
+    apiKey: "AIzaSyDFlP5L0IPMzO68hiXZXFhGExkId4ol2dc",
+    authDomain: "coching-web.firebaseapp.com",
+    projectId: "coching-web",
+    storageBucket: "coching-web.firebasestorage.app",
+    messagingSenderId: "901288631851",
+    appId: "1:901288631851:web:d51a205698f7f46cf7946e",
+    measurementId: "G-B8CMPTPVMD"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const title = document.getElementById("title"),
+        content = document.getElementById("content"),
+        imgInput = document.getElementById("image"),
+        imgUrl = document.getElementById("imageUrl"),
+        preview = document.getElementById("preview"),
+        status = document.getElementById("status"),
+        saveBtn = document.getElementById("save"),
+        loadBtn = document.getElementById("load"),
+        historyBtn = document.getElementById("historyBtn"),
+        historyList = document.getElementById("historyList");
+
+  let editingId = null; // Track editing document
+
+  // Upload image on select
+  async function uploadImage(file){
+    const f = new FormData();
+    f.append("key","71a78b76763eeb82a3ea7f0c1f14f54d"); // imgbb API
+    f.append("image", file);
+    const res = await fetch("https://api.imgbb.com/1/upload", { method:"POST", body:f });
+    const data = await res.json();
+    return data.data.url;
+  }
+
+  imgInput.addEventListener("change", async()=>{
+    if(!imgInput.files[0]) return;
+    status.textContent = "Uploading image...";
+    try{
+      const url = await uploadImage(imgInput.files[0]);
+      imgUrl.value = url;
+      preview.src = url;
+      status.textContent = "✅ Image uploaded";
+    }catch(err){
+      console.error(err);
+      status.textContent = "❌ Image upload failed";
+    }
+  });
+
+  // Save document
+  saveBtn.addEventListener("click", async()=>{
+    try{
+      const docRef = editingId ? doc(db,"pages",editingId) : doc(collection(db,"pages"));
+      await setDoc(docRef,{
+        title:title.value,
+        content:content.value,
+        imageUrl:imgUrl.value,
+        updatedAt:serverTimestamp()
+      },{merge:true});
+      status.textContent = editingId ? "✅ Updated successfully" : "✅ Saved successfully";
+      editingId = null;
+      loadHistory(); // refresh history
+    }catch(err){
+      console.error(err);
+      status.textContent = "❌ Failed to save";
+    }
+  });
+
+  // Load document
+  loadBtn.addEventListener("click", async()=>{
+    const snap = await getDoc(doc(db,"pages","home"));
+    if(snap.exists()){
+      const d = snap.data();
+      title.value = d.title || "";
+      content.value = d.content || "";
+      imgUrl.value = d.imageUrl || "";
+      preview.src = d.imageUrl || "";
+      status.textContent = "📥 Loaded from Firestore";
+    } else {
+      status.textContent = "⚠️ No data found";
+    }
+  });
+
+  // History button
+  historyBtn.addEventListener("click", loadHistory);
+
+  // Load history
+  async function loadHistory(){
+    const snap = await getDocs(collection(db,"pages"));
+    historyList.innerHTML = "";
+    snap.forEach(docu=>{
+      const d = docu.data();
+      const div = document.createElement("div");
+      div.className = "history-item";
+      div.innerHTML = `
+        <b>${d.title || "Untitled"}</b> 
+        <button onclick="editPage('${docu.id}')">✏ Edit</button>
+        <button onclick="deletePage('${docu.id}')">🗑 Delete</button>
+      `;
+      historyList.appendChild(div);
+    });
+  }
+
+  // Edit page
+  window.editPage = async(id)=>{
+    const snap = await getDoc(doc(db,"pages",id));
+    if(snap.exists()){
+      const d = snap.data();
+      title.value = d.title || "";
+      content.value = d.content || "";
+      imgUrl.value = d.imageUrl || "";
+      preview.src = d.imageUrl || "";
+      editingId = id;
+      status.textContent = "✏ Editing mode — make changes and save";
+      window.scrollTo({top:0, behavior:"smooth"});
+    }
+  }
+
+  // Delete page
+  window.deletePage = async(id)=>{
+    if(confirm("Are you sure you want to delete this page?")){
+      await deleteDoc(doc(db,"pages",id));
+      status.textContent = "🗑 Deleted successfully";
+      loadHistory();
+    }
+  }
+
+  // Auto-load history on page load
+  window.addEventListener("DOMContentLoaded", loadHistory);
+</script>
+</body>
+</html>

@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - About Us Categories</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+    body{background:#f3f4f6;color:#111827;}
+    header{background:linear-gradient(90deg,#0f172a,#1e293b);padding:15px;}
+    nav{display:flex;gap:20px;justify-content:center;}
+    nav a{color:#e5e7eb;text-decoration:none;font-weight:600;transition:.3s;}
+    nav a:hover,nav a.active{color:#38bdf8;}
+    main{max-width:900px;margin:30px auto;padding:20px;background:white;border-radius:12px;box-shadow:0 4px 8px rgba(0,0,0,.08);}
+    h1{margin-bottom:20px;color:#1e293b;}
+    label{display:block;font-weight:600;margin:12px 0 5px;}
+    input,textarea,select{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:15px;}
+    button{background:#2563eb;color:white;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;transition:.3s;margin:5px;}
+    button:hover{background:#1d4ed8;}
+    .status{margin-top:10px;font-size:14px;color:#374151;}
+    .preview{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;}
+    .preview img{height:80px;border-radius:6px;}
+    .section{margin-bottom:30px;padding:15px;border:1px solid #e5e7eb;border-radius:10px;background:#f9fafb;}
+    .hidden{display:none;}
+    .progress-bar{width:100%;height:8px;background:#e5e7eb;border-radius:5px;overflow:hidden;margin-top:10px;display:none;}
+    .progress-bar div{height:100%;background:#2563eb;width:0%;transition:width .4s;}
+    .toast{position:fixed;bottom:30px;right:30px;background:#16a34a;color:white;padding:12px 20px;border-radius:8px;opacity:0;transition:opacity .4s;}
+    .toast.show{opacity:1;}
+    .history-list{margin-top:15px;}
+    .history-item{padding:10px;border:1px solid #ddd;border-radius:8px;margin:5px 0;background:#f9fafb;display:flex;justify-content:space-between;align-items:center;}
+    .history-item span{font-weight:600;}
+    .history-item button{background:#dc2626;}
+    .history-item button:hover{background:#b91c1c;}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="about.html" class="active">About Us</a>
+    <a href="products.html">Products</a>
+    <a href="blogs.html">Blogs</a>
+    <a href="contact.html">Contact Us</a>
+  </nav>
+</header>
+
+<main>
+  <h1>ℹ️ About Us - Category Editor</h1>
+
+  <!-- Category Selector -->
+  <label>Select Category</label>
+  <select id="category">
+    <option value="">-- Select --</option>
+    <option value="teacher">👨‍🏫 Teacher</option>
+    <option value="student">🎓 Student</option>
+    <option value="facility">🏫 Coaching Facility</option>
+  </select>
+
+  <!-- Teacher Form -->
+  <div id="teacher-form" class="section hidden">
+    <h2>👨‍🏫 Teacher Details</h2>
+    <label>Name</label>
+    <input type="text" id="t-name">
+    <label>Rank</label>
+    <input type="text" id="t-rank">
+    <label>Rating (out of 5)</label>
+    <input type="number" id="t-rating" min="1" max="5">
+    <label>Review</label>
+    <textarea id="t-review"></textarea>
+    <label>Teacher Image</label>
+    <input type="file" id="t-image">
+    <div class="preview" id="t-preview"></div>
+  </div>
+
+  <!-- Student Form -->
+  <div id="student-form" class="section hidden">
+    <h2>🎓 Student / Topper Details</h2>
+    <label>Name</label>
+    <input type="text" id="s-name">
+    <label>Rank / Exam</label>
+    <input type="text" id="s-rank">
+    <label>Review</label>
+    <textarea id="s-review"></textarea>
+    <label>Student Image</label>
+    <input type="file" id="s-image">
+    <div class="preview" id="s-preview"></div>
+  </div>
+
+  <!-- Facility Form -->
+  <div id="facility-form" class="section hidden">
+    <h2>🏫 Coaching Facility</h2>
+    <label>About Coaching</label>
+    <textarea id="f-about"></textarea>
+    <label>Facilities</label>
+    <textarea id="f-facilities"></textarea>
+    <label>Upload Images</label>
+    <input type="file" id="f-images" multiple>
+    <div class="preview" id="f-preview"></div>
+  </div>
+
+  <button id="save">💾 Save</button>
+  <button id="load">📥 Load</button>
+  <button id="history">📜 History</button>
+  <div class="progress-bar" id="progress"><div></div></div>
+  <p id="status" class="status"></p>
+  <div id="historyList" class="history-list"></div>
+</main>
+
+<div class="toast" id="toast">✅ Data Saved Successfully!</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+  import { getFirestore, doc, setDoc, getDoc, collection, getDocs, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDFlP5L0IPMzO68hiXZXFhGExkId4ol2dc",
+    authDomain: "coching-web.firebaseapp.com",
+    projectId: "coching-web",
+    storageBucket: "coching-web.firebasestorage.app",
+    messagingSenderId: "901288631851",
+    appId: "1:901288631851:web:d51a205698f7f46cf7946e",
+    measurementId: "G-B8CMPTPVMD"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Elements
+  const categorySelect = document.getElementById("category");
+  const status = document.getElementById("status");
+  const progress = document.getElementById("progress");
+  const progressInner = progress.querySelector("div");
+  const toast = document.getElementById("toast");
+  const historyBtn = document.getElementById("history");
+  const historyList = document.getElementById("historyList");
+
+  // Teacher
+  const tName=document.getElementById("t-name"),tRank=document.getElementById("t-rank"),
+        tRating=document.getElementById("t-rating"),tReview=document.getElementById("t-review"),
+        tImage=document.getElementById("t-image"),tPreview=document.getElementById("t-preview");
+
+  // Student
+  const sName=document.getElementById("s-name"),sRank=document.getElementById("s-rank"),
+        sReview=document.getElementById("s-review"),sImage=document.getElementById("s-image"),
+        sPreview=document.getElementById("s-preview");
+
+  // Facility
+  const fAbout=document.getElementById("f-about"),fFacilities=document.getElementById("f-facilities"),
+        fImages=document.getElementById("f-images"),fPreview=document.getElementById("f-preview");
+
+  let teacherImageUrl="",studentImageUrl="",facilityImageUrls=[];
+
+  // 🖼 Upload to imgbb
+  async function uploadImage(file){
+    const f=new FormData();
+    f.append("key","71a78b76763eeb82a3ea7f0c1f14f54d");
+    f.append("image",file);
+    const res=await fetch("https://api.imgbb.com/1/upload",{method:"POST",body:f});
+    const data=await res.json();
+    return data.data.url;
+  }
+
+  // Show / Hide forms
+  categorySelect.onchange=()=>{
+    document.querySelectorAll(".section").forEach(s=>s.classList.add("hidden"));
+    if(categorySelect.value==="teacher")document.getElementById("teacher-form").classList.remove("hidden");
+    if(categorySelect.value==="student")document.getElementById("student-form").classList.remove("hidden");
+    if(categorySelect.value==="facility")document.getElementById("facility-form").classList.remove("hidden");
+  };
+
+  // Image Uploads
+  tImage.onchange=async()=>{
+    if(tImage.files[0]){
+      status.textContent="⏳ Uploading teacher image...";
+      teacherImageUrl=await uploadImage(tImage.files[0]);
+      tPreview.innerHTML=`<img src="${teacherImageUrl}">`;
+      status.textContent="✅ Teacher image uploaded";
+    }
+  };
+  sImage.onchange=async()=>{
+    if(sImage.files[0]){
+      status.textContent="⏳ Uploading student image...";
+      studentImageUrl=await uploadImage(sImage.files[0]);
+      sPreview.innerHTML=`<img src="${studentImageUrl}">`;
+      status.textContent="✅ Student image uploaded";
+    }
+  };
+  fImages.onchange=async()=>{
+    facilityImageUrls=[];fPreview.innerHTML="";
+    for(const file of fImages.files){
+      status.textContent="⏳ Uploading facility images...";
+      const url=await uploadImage(file);
+      facilityImageUrls.push(url);
+      fPreview.innerHTML+=`<img src="${url}">`;
+    }
+    status.textContent="✅ Facility images uploaded";
+  };
+
+  // Save Data
+  document.getElementById("save").onclick=async()=>{
+    const cat=categorySelect.value;
+    if(!cat){status.textContent="⚠️ Please select a category";return;}
+
+    progress.style.display="block";progressInner.style.width="0%";
+    let width=0;const progressTimer=setInterval(()=>{width+=10;if(width>100)width=100;progressInner.style.width=width+"%";},200);
+
+    let data={updatedAt:serverTimestamp()};
+    if(cat==="teacher"){
+      data={...data,name:tName.value,rank:tRank.value,rating:tRating.value,review:tReview.value,image:teacherImageUrl};
+    }
+    if(cat==="student"){
+      data={...data,name:sName.value,rank:sRank.value,review:sReview.value,image:studentImageUrl};
+    }
+    if(cat==="facility"){
+      data={...data,about:fAbout.value,facilities:fFacilities.value,images:facilityImageUrls};
+    }
+
+    await setDoc(doc(collection(db,"about"),cat+"_"+Date.now()),data);
+    clearInterval(progressTimer);
+    progressInner.style.width="100%";
+    setTimeout(()=>progress.style.display="none",500);
+    showToast("✅ Data Saved Successfully!");
+    clearForm();
+  };
+
+  // Load Data (latest)
+  document.getElementById("load").onclick=async()=>{
+    const cat=categorySelect.value;
+    if(!cat){status.textContent="⚠️ Please select a category";return;}
+    const colSnap=await getDocs(collection(db,"about"));
+    let filtered=[];
+    colSnap.forEach(d=>{if(d.id.startsWith(cat+"_"))filtered.push({id:d.id,...d.data()});});
+    if(filtered.length===0){status.textContent="⚠️ No data found for "+cat;return;}
+    const d=filtered[filtered.length-1];
+    loadData(cat,d);
+    status.textContent="📥 Latest data loaded for "+cat;
+  };
+
+  // History View
+  historyBtn.onclick=async()=>{
+    const cat=categorySelect.value;
+    if(!cat){status.textContent="⚠️ Please select a category first";return;}
+    const colSnap=await getDocs(collection(db,"about"));
+    historyList.innerHTML="<h3>📜 History</h3>";
+    let filtered=[];
+    colSnap.forEach(d=>{if(d.id.startsWith(cat+"_"))filtered.push({id:d.id,...d.data()});});
+    filtered.forEach(d=>{
+      const div=document.createElement("div");
+      div.className="history-item";
+      div.innerHTML=`<span>${d.name || d.about || "Record"} (${new Date(d.updatedAt?.seconds*1000||Date.now()).toLocaleString()})</span>
+      <div>
+        <button onclick="editRecord('${d.id}')">✏️ Edit</button>
+        <button onclick="deleteRecord('${d.id}')">🗑 Delete</button>
+      </div>`;
+      historyList.appendChild(div);
+    });
+  };
+
+  // Global Edit/Delete
+  window.editRecord=async(id)=>{
+    const ref=doc(db,"about",id);
+    const snap=await getDoc(ref);
+    const d=snap.data();
+    const cat=id.split("_")[0];
+    categorySelect.value=cat;
+    categorySelect.onchange();
+    loadData(cat,d);
+    window.scrollTo({top:0,behavior:"smooth"});
+    showToast("✏️ Loaded for editing");
+  };
+
+  window.deleteRecord=async(id)=>{
+    if(confirm("Delete this record?")){
+      await deleteDoc(doc(db,"about",id));
+      showToast("🗑 Record Deleted");
+      historyBtn.click();
+    }
+  };
+
+  // Helper: Load data into form
+  function loadData(cat,d){
+    if(cat==="teacher"){
+      tName.value=d.name||"";tRank.value=d.rank||"";tRating.value=d.rating||"";tReview.value=d.review||"";
+      teacherImageUrl=d.image||"";tPreview.innerHTML=teacherImageUrl?`<img src="${teacherImageUrl}">`:"";
+    }
+    if(cat==="student"){
+      sName.value=d.name||"";sRank.value=d.rank||"";sReview.value=d.review||"";
+      studentImageUrl=d.image||"";sPreview.innerHTML=studentImageUrl?`<img src="${studentImageUrl}">`:"";
+    }
+    if(cat==="facility"){
+      fAbout.value=d.about||"";fFacilities.value=d.facilities||"";
+      facilityImageUrls=d.images||[];fPreview.innerHTML=facilityImageUrls.map(u=>`<img src="${u}">`).join("");
+    }
+  }
+
+  // Helper: Toast message
+  function showToast(msg){
+    toast.textContent=msg;
+    toast.classList.add("show");
+    setTimeout(()=>toast.classList.remove("show"),2500);
+  }
+
+  // Helper: Clear all inputs
+  function clearForm(){
+    [tName,tRank,tRating,tReview,sName,sRank,sReview,fAbout,fFacilities].forEach(el=>el.value="");
+    [tPreview,sPreview,fPreview].forEach(p=>p.innerHTML="");
+    teacherImageUrl=studentImageUrl="";facilityImageUrls=[];
+  }
+</script>
+</body>
+</html>

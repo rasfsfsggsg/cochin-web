@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Admin - Blogs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+    body{background:#f3f4f6;color:#111827;}
+    header{background:linear-gradient(90deg,#0f172a,#1e293b);padding:15px;}
+    nav{display:flex;gap:20px;justify-content:center;}
+    nav a{color:#e5e7eb;text-decoration:none;font-weight:600;transition:.3s;}
+    nav a:hover,nav a.active{color:#38bdf8;}
+    main{max-width:900px;margin:30px auto;padding:20px;}
+    h1{margin-bottom:20px;color:#1e293b;}
+    .form{background:white;padding:20px;border-radius:12px;box-shadow:0 4px 8px rgba(0,0,0,.08);margin-bottom:30px;}
+    input,textarea{width:100%;padding:10px;border:1px solid #d1d5db;border-radius:8px;margin-bottom:10px;}
+    button{background:#2563eb;color:white;border:none;padding:10px 16px;border-radius:8px;font-weight:600;cursor:pointer;transition:.3s;margin:5px 5px 5px 0;}
+    button:hover{background:#1d4ed8;}
+    .list .card{background:white;padding:15px;margin-bottom:15px;border-radius:12px;box-shadow:0 2px 6px rgba(0,0,0,.08);}
+    .list h3{margin-bottom:8px;}
+    .card img{max-width:100%;border-radius:8px;margin-bottom:10px;}
+    .meta{font-size:14px;color:#6b7280;margin-bottom:8px;}
+    .del-btn{background:#ef4444;padding:6px 12px;border-radius:6px;font-size:14px;margin-top:10px;cursor:pointer;}
+    .del-btn:hover{background:#dc2626;}
+    .progress-bar{width:0%;height:6px;background:#2563eb;border-radius:6px;transition:width 0.3s;}
+    .toast{position:fixed;bottom:20px;right:20px;background:#10b981;color:white;padding:10px 16px;border-radius:8px;display:none;box-shadow:0 4px 8px rgba(0,0,0,.2);}
+    .card p{font-size:16px;line-height:1.5;white-space:pre-wrap;word-wrap:break-word;color:#374151;}
+  </style>
+</head>
+<body>
+<header>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="about.html">About Us</a>
+    <a href="products.html">Products</a>
+    <a href="blogs.html" class="active">Blogs</a>
+    <a href="contact.html">Contact Us</a>
+  </nav>
+</header>
+<main>
+  <h1>📝 Blog Manager</h1>
+  <div class="form">
+    <input id="title" placeholder="Blog Title">
+    <input id="university" placeholder="University Name">
+    <input id="author" placeholder="Author Name">
+    <input id="date" type="date">
+    <input id="imageUrl" placeholder="Image URL (optional)">
+    <textarea id="content" placeholder="Blog Content"></textarea>
+    <div>
+      <button id="add">💾 Save Blog</button>
+      <button id="history">🕓 History</button>
+    </div>
+    <div class="progress-bar" id="progress"></div>
+    <p id="status"></p>
+  </div>
+  <div class="list" id="list"></div>
+</main>
+<div class="toast" id="toast">✅ Blog Saved Successfully!</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-app.js";
+  import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc, updateDoc, serverTimestamp, query, orderBy } from "https://www.gstatic.com/firebasejs/12.3.0/firebase-firestore.js";
+
+  // Firebase Config
+  const firebaseConfig = {
+    apiKey: "AIzaSyDFlP5L0IPMzO68hiXZXFhGExkId4ol2dc",
+    authDomain: "coching-web.firebaseapp.com",
+    projectId: "coching-web",
+    storageBucket: "coching-web.firebasestorage.app",
+    messagingSenderId: "901288631851",
+    appId: "1:901288631851:web:d51a205698f7f46cf7946e",
+    measurementId: "G-B8CMPTPVMD"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  // Elements
+  const title=document.getElementById("title"),
+        university=document.getElementById("university"),
+        author=document.getElementById("author"),
+        date=document.getElementById("date"),
+        imageUrl=document.getElementById("imageUrl"),
+        content=document.getElementById("content"),
+        status=document.getElementById("status"),
+        list=document.getElementById("list"),
+        progress=document.getElementById("progress"),
+        toast=document.getElementById("toast");
+
+  let editingId=null;
+
+  // Save / Update Blog
+  document.getElementById("add").onclick=async()=>{
+    const blogData={
+      title:title.value.trim(),
+      university:university.value.trim(),
+      author:author.value.trim(),
+      date:date.value.trim(),
+      imageUrl:imageUrl.value.trim(),
+      content:content.value.trim()
+    };
+
+    // कम से कम title और content जरूरी मान लो
+    if(!blogData.title || !blogData.content){
+      status.textContent="⚠️ Please enter at least Title and Content!";
+      return;
+    }
+
+    // Progress bar animation
+    progress.style.width="0%";
+    let width=0;
+    const interval=setInterval(()=>{
+      if(width>=100){clearInterval(interval);}
+      else{width+=10;progress.style.width=width+"%";}
+    },100);
+
+    if(editingId){
+      await updateDoc(doc(db,"blogs",editingId),{
+        ...blogData,
+        updatedAt:serverTimestamp()
+      });
+      status.textContent="✅ Blog Updated!";
+    }else{
+      await addDoc(collection(db,"blogs"),{
+        ...blogData,
+        createdAt:serverTimestamp()
+      });
+      status.textContent="✅ Blog Added!";
+    }
+
+    // Reset form
+    title.value=university.value=author.value=date.value=imageUrl.value=content.value="";
+    editingId=null;
+
+    setTimeout(()=>{progress.style.width="100%";},300);
+
+    showToast("✅ Blog Saved Successfully!");
+  };
+
+  // History button
+  document.getElementById("history").onclick=()=>{
+    list.scrollIntoView({behavior:"smooth"});
+  };
+
+  // Realtime list
+  const q=query(collection(db,"blogs"),orderBy("createdAt","desc"));
+  onSnapshot(q,(snap)=>{
+    list.innerHTML="";
+    snap.forEach(docu=>{
+      const d=docu.data();
+      const div=document.createElement("div");
+      div.className="card";
+      div.innerHTML=`
+        ${d.imageUrl ? `<img src="${d.imageUrl}" alt="Blog Image">`:""}
+        <h3>${d.title}</h3>
+        <div class="meta">🎓 ${d.university||""} | ✍️ ${d.author||""} | 📅 ${d.date||""}</div>
+        <p>${d.content}</p>
+        <button onclick="editBlog('${docu.id}','${d.title}','${d.university||""}','${d.author||""}','${d.date||""}','${d.imageUrl||""}','${d.content||""}')">✏ Edit</button>
+        <button class="del-btn" onclick="delBlog('${docu.id}')">🗑 Delete</button>
+      `;
+      list.appendChild(div);
+    });
+  });
+
+  // Delete Blog
+  window.delBlog=async(id)=>{
+    if(confirm("Are you sure you want to delete this blog?")){
+      await deleteDoc(doc(db,"blogs",id));
+      showToast("🗑 Blog Deleted!");
+    }
+  };
+
+  // Edit Blog
+  window.editBlog=(id,t,u,a,d,img,c)=>{
+    editingId=id;
+    title.value=t;
+    university.value=u;
+    author.value=a;
+    date.value=d;
+    imageUrl.value=img;
+    content.value=c;
+    status.textContent="✏ Editing mode — make changes and click Save.";
+    window.scrollTo({top:0,behavior:"smooth"});
+  };
+
+  // Toast function
+  function showToast(msg){
+    toast.textContent=msg;
+    toast.style.display="block";
+    setTimeout(()=>toast.style.display="none",2000);
+  }
+</script>
+</body>
+</html>
